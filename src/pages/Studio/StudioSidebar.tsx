@@ -30,12 +30,18 @@ export interface StudioSidebarProps {
   onChangeScale: (val: number) => void;
   rotationY: number;
   onChangeRotationY: (val: number) => void;
+  positionX: number;
+  onChangePositionX: (val: number) => void;
+  positionZ: number;
+  onChangePositionZ: (val: number) => void;
+  onResetTransform: () => void;
   showGrid: boolean;
   onToggleGrid: () => void;
   wireframe: boolean;
   onToggleWireframe: () => void;
   autoRotate: boolean;
   onToggleAutoRotate: () => void;
+  activeCameraAngle?: 'hero' | 'front' | 'top' | 'side' | null;
   onSetCameraAngle: (angle: 'hero' | 'front' | 'top' | 'side') => void;
   onResetCamera: () => void;
   onAddToCart?: (product: Product) => void;
@@ -53,12 +59,18 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
   onChangeScale,
   rotationY,
   onChangeRotationY,
+  positionX,
+  onChangePositionX,
+  positionZ,
+  onChangePositionZ,
+  onResetTransform,
   showGrid,
   onToggleGrid,
   wireframe,
   onToggleWireframe,
   autoRotate,
   onToggleAutoRotate,
+  activeCameraAngle,
   onSetCameraAngle,
   onResetCamera,
   onAddToCart,
@@ -190,15 +202,15 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           <div className="vizora-studio-section__label">
             <span className="flex items-center gap-1">
               <Maximize size={13} />
-              <span>Scale & Dimensions</span>
+              <span>Scale &amp; Placement</span>
             </span>
             <button
               type="button"
               className="text-xs text-accent"
-              onClick={() => onChangeScale(1.0)}
+              onClick={onResetTransform}
               style={{ background: 'none', border: 'none', cursor: 'pointer' }}
             >
-              Reset 100%
+              Reset All
             </button>
           </div>
 
@@ -235,6 +247,40 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
               aria-label="Y-Axis Rotation"
             />
           </div>
+
+          <div className="vizora-studio-slider-row" style={{ marginTop: '6px' }}>
+            <div className="vizora-studio-slider-header">
+              <span>Position X (Left / Right)</span>
+              <span>{positionX >= 0 ? `+${positionX.toFixed(2)}` : positionX.toFixed(2)}m</span>
+            </div>
+            <input
+              type="range"
+              min={-1.2}
+              max={1.2}
+              step={0.05}
+              value={positionX}
+              onChange={(e) => onChangePositionX(Number(e.target.value))}
+              className="vizora-studio-slider-input"
+              aria-label="Position X"
+            />
+          </div>
+
+          <div className="vizora-studio-slider-row" style={{ marginTop: '6px' }}>
+            <div className="vizora-studio-slider-header">
+              <span>Position Z (Forward / Back)</span>
+              <span>{positionZ >= 0 ? `+${positionZ.toFixed(2)}` : positionZ.toFixed(2)}m</span>
+            </div>
+            <input
+              type="range"
+              min={-1.2}
+              max={1.2}
+              step={0.05}
+              value={positionZ}
+              onChange={(e) => onChangePositionZ(Number(e.target.value))}
+              className="vizora-studio-slider-input"
+              aria-label="Position Z"
+            />
+          </div>
         </div>
 
         {/* 4. Camera Angle Presets */}
@@ -257,28 +303,36 @@ export const StudioSidebar: React.FC<StudioSidebarProps> = ({
           <div className="vizora-studio-camera-grid">
             <button
               type="button"
-              className="vizora-studio-cam-btn"
+              className={`vizora-studio-cam-btn ${
+                activeCameraAngle === 'hero' ? 'vizora-studio-cam-btn--active' : ''
+              }`}
               onClick={() => onSetCameraAngle('hero')}
             >
               Hero 45°
             </button>
             <button
               type="button"
-              className="vizora-studio-cam-btn"
+              className={`vizora-studio-cam-btn ${
+                activeCameraAngle === 'front' ? 'vizora-studio-cam-btn--active' : ''
+              }`}
               onClick={() => onSetCameraAngle('front')}
             >
               Front View
             </button>
             <button
               type="button"
-              className="vizora-studio-cam-btn"
+              className={`vizora-studio-cam-btn ${
+                activeCameraAngle === 'top' ? 'vizora-studio-cam-btn--active' : ''
+              }`}
               onClick={() => onSetCameraAngle('top')}
             >
               Top Plan
             </button>
             <button
               type="button"
-              className="vizora-studio-cam-btn"
+              className={`vizora-studio-cam-btn ${
+                activeCameraAngle === 'side' ? 'vizora-studio-cam-btn--active' : ''
+              }`}
               onClick={() => onSetCameraAngle('side')}
             >
               Side Profile

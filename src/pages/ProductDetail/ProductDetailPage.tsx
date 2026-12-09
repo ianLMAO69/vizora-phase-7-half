@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   AlertTriangle,
   Loader2,
+  Sparkles,
 } from 'lucide-react';
 import { MOCK_PRODUCTS, MOCK_CATEGORIES } from '../../data/mockData';
 import { Breadcrumbs } from '../../components/common/Breadcrumbs/Breadcrumbs';
@@ -342,6 +343,19 @@ export const ProductDetailPage: React.FC<ProductDetailPageProps> = ({
             >
               Buy Now with Express Checkout
             </Button>
+
+            {product.has3D && product.model3d?.modelUrl && (
+              <Link to={`/studio?product=${product.id}`} style={{ width: '100%' }}>
+                <Button
+                  variant="outline"
+                  size="md"
+                  style={{ width: '100%' }}
+                  leftIcon={<Sparkles size={16} className="text-accent" />}
+                >
+                  Open in 3D Environment Studio
+                </Button>
+              </Link>
+            )}
           </div>
         </div>
       </div>

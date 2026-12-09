@@ -1,4 +1,4 @@
-import { Suspense, forwardRef, useImperativeHandle, useRef } from 'react';
+import { Suspense, forwardRef, useImperativeHandle, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import {
   OrbitControls,
@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { ModelMesh } from '../../components/viewer3d/ModelViewer/ModelMesh';
 import { ModelViewerLoader } from '../../components/viewer3d/ModelViewer/ModelViewerLoader';
 import { ModelViewerErrorBoundary } from '../../components/viewer3d/ModelViewer/ModelViewerErrorBoundary';
+import '../../components/viewer3d/ModelViewer/ModelViewer.css';
 import type { StudioEnvironmentDefinition } from '../../data/studioEnvironments';
 
 export interface StudioCanvasHandle {
@@ -25,9 +26,12 @@ export interface StudioCanvasProps {
   lightIntensity: number;
   scale: number;
   rotationY: number;
+  positionX?: number;
+  positionZ?: number;
   showGrid: boolean;
   wireframe: boolean;
   autoRotate: boolean;
+  onCameraInteraction?: () => void;
 }
 
 export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
@@ -38,14 +42,21 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
       lightIntensity,
       scale,
       rotationY,
+      positionX = 0,
+      positionZ = 0,
       showGrid,
       wireframe,
       autoRotate,
+      onCameraInteraction,
     },
     ref
   ) => {
     const controlsRef = useRef<OrbitControlsImpl>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
+    const [retryKey, setRetryKey] = useState(0);
+
+    const effectiveLight = lightIntensity * environment.lightIntensity;
+    const isDarkEnv = environment.id === 'dark-gallery';
 
     useImperativeHandle(ref, () => ({
       setCameraAngle: (angle: 'hero' | 'front' | 'top' | 'side') => {
@@ -74,7 +85,10 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
       },
       resetControls: () => {
         if (controlsRef.current) {
-          controlsRef.current.reset();
+          const camera = controlsRef.current.object as THREE.PerspectiveCamera;
+          camera.position.set(1.8, 1.4, 2.2);
+          controlsRef.current.target.set(0, 0.4, 0);
+          controlsRef.current.update();
         }
       },
       captureScreenshot: () => {
@@ -87,7 +101,11 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
 
     return (
       <div className="vizora-studio-canvas-wrapper" style={{ width: '100%', height: '100%', position: 'relative' }}>
-        <ModelViewerErrorBoundary fallbackMessage="Unable to render product in this environment.">
+        <ModelViewerErrorBoundary
+          key={retryKey}
+          onRetry={() => setRetryKey((k) => k + 1)}
+          fallbackMessage="Unable to render product in this environment."
+        >
           <Canvas
             ref={canvasRef}
             shadows
@@ -95,14 +113,16 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
             gl={{ preserveDrawingBuffer: true, antialias: true, alpha: true }}
             style={{ backgroundColor: environment.backgroundColor }}
           >
+            <color attach="background" args={[environment.backgroundColor]} />
+
             {/* Dynamic Ambient & Directional Lighting */}
             <ambientLight
               color={environment.ambientColor}
-              intensity={0.6 * lightIntensity}
+              intensity={0.6 * effectiveLight}
             />
             <directionalLight
               position={[6, 12, 6]}
-              intensity={1.2 * lightIntensity}
+              intensity={1.2 * effectiveLight}
               castShadow
               shadow-mapSize-width={2048}
               shadow-mapSize-height={2048}
@@ -110,7 +130,7 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
             />
             <directionalLight
               position={[-6, 6, -6]}
-              intensity={0.4 * lightIntensity}
+              intensity={0.4 * effectiveLight}
             />
 
             {/* HDR Environment Preset */}
@@ -137,10 +157,10 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
                 args={[12, 12]}
                 cellSize={0.25}
                 cellThickness={0.8}
-                cellColor="#a0aec0"
+                cellColor={isDarkEnv ? '#334155' : '#a0aec0'}
                 sectionSize={1}
                 sectionThickness={1.2}
-                sectionColor="#4a5568"
+                sectionColor={isDarkEnv ? '#64748b' : '#4a5568'}
                 fadeDistance={8}
                 fadeStrength={1.5}
               />
@@ -148,8 +168,8 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
 
             {/* Grounding Contact Shadows */}
             <ContactShadows
-              position={[0, 0, 0]}
-              opacity={0.65}
+              position={[positionX, 0, positionZ]}
+              opacity={isDarkEnv ? 0.8 : 0.65}
               scale={8}
               blur={1.8}
               far={3}
@@ -158,6 +178,7 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
             {/* Transformed Model */}
             <Suspense fallback={null}>
               <group
+                position={[positionX, 0, positionZ]}
                 rotation={[0, (rotationY * Math.PI) / 180, 0]}
                 scale={[scale, scale, scale]}
               >
@@ -168,6 +189,7 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
             {/* Camera Orbit Controls */}
             <OrbitControls
               ref={controlsRef}
+              target={[0, 0.4, 0]}
               autoRotate={autoRotate}
               autoRotateSpeed={1.0}
               enableDamping={true}
@@ -175,6 +197,7 @@ export const StudioCanvas = forwardRef<StudioCanvasHandle, StudioCanvasProps>(
               minDistance={0.8}
               maxDistance={7}
               maxPolarAngle={Math.PI / 2 - 0.02} // Prevent viewing beneath floor
+              onStart={onCameraInteraction}
             />
           </Canvas>
         </ModelViewerErrorBoundary>

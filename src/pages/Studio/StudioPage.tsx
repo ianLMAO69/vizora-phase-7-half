@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Sparkles,
@@ -8,12 +8,14 @@ import {
   Sidebar as SidebarIcon,
   Compass,
   Layers,
+  Box,
 } from 'lucide-react';
 import { MOCK_PRODUCTS } from '../../data/mockData';
 import {
   STUDIO_ENVIRONMENTS,
   type StudioEnvironmentDefinition,
 } from '../../data/studioEnvironments';
+import { Button } from '../../components/ui';
 import { StudioCanvas, type StudioCanvasHandle } from './StudioCanvas';
 import { StudioSidebar } from './StudioSidebar';
 import { ProductSelectorModal } from './ProductSelectorModal';
@@ -22,48 +24,87 @@ import './StudioPage.css';
 
 export interface StudioPageProps {
   onAddToCart?: (product: Product) => void;
+  onToast?: (message: string) => void;
 }
 
-export const StudioPage: React.FC<StudioPageProps> = ({ onAddToCart }) => {
+const getEnvironmentForProduct = (product: Product): StudioEnvironmentDefinition => {
+  const defaultEnvId = product.model3d?.defaultEnvironment;
+  return (
+    STUDIO_ENVIRONMENTS.find((env) => env.id === defaultEnvId) ||
+    STUDIO_ENVIRONMENTS[0]
+  );
+};
+
+export const StudioPage: React.FC<StudioPageProps> = ({ onAddToCart, onToast }) => {
   const [searchParams, setSearchParams] = useSearchParams();
   const canvasRef = useRef<StudioCanvasHandle>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Identify target 3D product
   const productIdFromQuery = searchParams.get('product');
-  const initialProduct =
-    MOCK_PRODUCTS.find((p) => p.id === productIdFromQuery && p.has3D && p.model3d?.modelUrl) ||
-    MOCK_PRODUCTS.find((p) => p.has3D && p.model3d?.modelUrl) ||
-    MOCK_PRODUCTS[0];
+  const activeProduct = useMemo(() => {
+    const queried = productIdFromQuery
+      ? MOCK_PRODUCTS.find((p) => p.id === productIdFromQuery)
+      : undefined;
+    return (
+      queried ||
+      MOCK_PRODUCTS.find((p) => p.has3D && p.model3d?.modelUrl) ||
+      MOCK_PRODUCTS[0]
+    );
+  }, [productIdFromQuery]);
 
-  const [activeProduct, setActiveProduct] = useState<Product>(initialProduct);
-  const [activeEnv, setActiveEnv] = useState<StudioEnvironmentDefinition>(STUDIO_ENVIRONMENTS[0]);
+  const [activeEnv, setActiveEnv] = useState<StudioEnvironmentDefinition>(() =>
+    getEnvironmentForProduct(activeProduct)
+  );
   const [lightIntensity, setLightIntensity] = useState<number>(1.0);
   const [scale, setScale] = useState<number>(1.0);
   const [rotationY, setRotationY] = useState<number>(0);
+  const [positionX, setPositionX] = useState<number>(0);
+  const [positionZ, setPositionZ] = useState<number>(0);
   const [showGrid, setShowGrid] = useState<boolean>(true);
   const [wireframe, setWireframe] = useState<boolean>(false);
   const [autoRotate, setAutoRotate] = useState<boolean>(false);
-  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(true);
+  const [activeCameraAngle, setActiveCameraAngle] = useState<
+    'hero' | 'front' | 'top' | 'side' | null
+  >('hero');
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth > 900 : true
+  );
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [isSelectorOpen, setIsSelectorOpen] = useState<boolean>(false);
 
-  // Sync state if URL query changes
+  // Keep fullscreen state in sync if the user exits via Esc
   useEffect(() => {
-    if (productIdFromQuery && productIdFromQuery !== activeProduct.id) {
-      const match = MOCK_PRODUCTS.find((p) => p.id === productIdFromQuery);
-      if (match && match.has3D && match.model3d?.modelUrl) {
-        setActiveProduct(match);
-      }
-    }
-  }, [productIdFromQuery, activeProduct.id]);
+    const handleFullscreenChange = () => {
+      setIsFullscreen(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', handleFullscreenChange);
+    };
+  }, []);
 
-  const handleSelectProduct = (product: Product) => {
-    setActiveProduct(product);
-    setSearchParams({ product: product.id });
-    // Reset transforms for new model
+  const handleResetTransform = () => {
     setScale(1.0);
     setRotationY(0);
+    setPositionX(0);
+    setPositionZ(0);
+  };
+
+  const handleSelectProduct = (product: Product) => {
+    setSearchParams({ product: product.id });
+    setActiveEnv(getEnvironmentForProduct(product));
+    handleResetTransform();
+    setActiveCameraAngle('hero');
+    canvasRef.current?.resetControls();
+  };
+
+  const handleSetCameraAngle = (angle: 'hero' | 'front' | 'top' | 'side') => {
+    setActiveCameraAngle(angle);
+    canvasRef.current?.setCameraAngle(angle);
+  };
+
+  const handleResetCamera = () => {
+    setActiveCameraAngle('hero');
     canvasRef.current?.resetControls();
   };
 
@@ -78,7 +119,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({ onAddToCart }) => {
       }
     } else {
       if (document.fullscreenElement) {
-        document.exitFullscreen().catch(() => { });
+        document.exitFullscreen().catch(() => {});
       }
       setIsFullscreen(false);
     }
@@ -88,11 +129,16 @@ export const StudioPage: React.FC<StudioPageProps> = ({ onAddToCart }) => {
     const dataUrl = canvasRef.current?.captureScreenshot();
     if (dataUrl) {
       const link = document.createElement('a');
-      link.download = `vizora-studio-${activeProduct.slug}.png`;
+      link.download = `vizora-studio-${activeProduct.slug}-${activeEnv.id}.png`;
       link.href = dataUrl;
       link.click();
+      onToast?.(`Saved snapshot for "${activeProduct.title}"`);
+    } else {
+      onToast?.('Unable to capture snapshot right now');
     }
   };
+
+  const hasValid3DModel = Boolean(activeProduct.has3D && activeProduct.model3d?.modelUrl);
 
   return (
     <div
@@ -123,16 +169,18 @@ export const StudioPage: React.FC<StudioPageProps> = ({ onAddToCart }) => {
 
           <div className="vizora-studio-top-actions">
             {/* Snapshot Render button */}
-            <button
-              type="button"
-              className="vizora-studio-action-pill"
-              onClick={handleCaptureSnapshot}
-              title="Download High-Res Snapshot"
-              aria-label="Download snapshot"
-            >
-              <Camera size={14} />
-              <span>Snapshot</span>
-            </button>
+            {hasValid3DModel && (
+              <button
+                type="button"
+                className="vizora-studio-action-pill"
+                onClick={handleCaptureSnapshot}
+                title="Download High-Res Snapshot"
+                aria-label="Download snapshot"
+              >
+                <Camera size={14} />
+                <span>Snapshot</span>
+              </button>
+            )}
 
             {/* Fullscreen button */}
             <button
@@ -160,7 +208,7 @@ export const StudioPage: React.FC<StudioPageProps> = ({ onAddToCart }) => {
         </div>
 
         {/* Real-time 3D Scene */}
-        {activeProduct.model3d?.modelUrl ? (
+        {hasValid3DModel && activeProduct.model3d?.modelUrl ? (
           <StudioCanvas
             ref={canvasRef}
             modelUrl={activeProduct.model3d.modelUrl}
@@ -168,20 +216,33 @@ export const StudioPage: React.FC<StudioPageProps> = ({ onAddToCart }) => {
             lightIntensity={lightIntensity}
             scale={scale}
             rotationY={rotationY}
+            positionX={positionX}
+            positionZ={positionZ}
             showGrid={showGrid}
             wireframe={wireframe}
             autoRotate={autoRotate}
+            onCameraInteraction={() => setActiveCameraAngle(null)}
           />
         ) : (
-          <div
-            style={{
-              flex: 1,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
-            <p>No 3D Model available for this item.</p>
+          <div className="vizora-studio-empty-state">
+            <div className="vizora-studio-empty-card">
+              <Box size={36} className="text-accent" />
+              <h3 className="h4" style={{ margin: 0 }}>
+                3D Model Not Ready for &ldquo;{activeProduct.title}&rdquo;
+              </h3>
+              <p className="text-sm text-muted" style={{ margin: 0 }}>
+                {activeProduct.model3d?.errorMessage ||
+                  'This catalog item does not have a reconstructed GLB asset yet. Choose a 3D-ready model to preview in the studio.'}
+              </p>
+              <Button
+                variant="primary"
+                size="md"
+                leftIcon={<Layers size={15} />}
+                onClick={() => setIsSelectorOpen(true)}
+              >
+                Select 3D Model
+              </Button>
+            </div>
           </div>
         )}
 
@@ -230,14 +291,20 @@ export const StudioPage: React.FC<StudioPageProps> = ({ onAddToCart }) => {
         onChangeScale={setScale}
         rotationY={rotationY}
         onChangeRotationY={setRotationY}
+        positionX={positionX}
+        onChangePositionX={setPositionX}
+        positionZ={positionZ}
+        onChangePositionZ={setPositionZ}
+        onResetTransform={handleResetTransform}
         showGrid={showGrid}
         onToggleGrid={() => setShowGrid(!showGrid)}
         wireframe={wireframe}
         onToggleWireframe={() => setWireframe(!wireframe)}
         autoRotate={autoRotate}
         onToggleAutoRotate={() => setAutoRotate(!autoRotate)}
-        onSetCameraAngle={(angle) => canvasRef.current?.setCameraAngle(angle)}
-        onResetCamera={() => canvasRef.current?.resetControls()}
+        activeCameraAngle={activeCameraAngle}
+        onSetCameraAngle={handleSetCameraAngle}
+        onResetCamera={handleResetCamera}
         onAddToCart={onAddToCart}
         isCollapsed={!isSidebarOpen}
       />

@@ -285,7 +285,12 @@ export function App() {
             />
             <Route
               path="/studio"
-              element={<StudioPage onAddToCart={(p) => handleAddToCart(p, 1)} />}
+              element={
+                <StudioPage
+                  onAddToCart={(p) => handleAddToCart(p, 1)}
+                  onToast={showToast}
+                />
+              }
             />
             <Route
               path="/seller/*"

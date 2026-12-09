@@ -2,6 +2,7 @@ import React from 'react';
 import { X, Box, Check } from 'lucide-react';
 import { MOCK_PRODUCTS } from '../../data/mockData';
 import { Badge } from '../../components/ui';
+import '../../components/common/SearchModal/SearchModal.css';
 import type { Product } from '../../types';
 
 export interface ProductSelectorModalProps {
