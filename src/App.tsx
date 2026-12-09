@@ -6,6 +6,7 @@ import { HomePage } from './pages/Home/HomePage';
 import { CatalogPage } from './pages/Catalog/CatalogPage';
 import { ProductDetailPage } from './pages/ProductDetail/ProductDetailPage';
 import { StudioPage } from './pages/Studio/StudioPage';
+import { SellerRoutes } from './pages/Seller/SellerRoutes';
 import { SearchModal } from './components/common/SearchModal/SearchModal';
 import { Toast } from './components/common/Toast/Toast';
 import { Button, Badge, Card, Input } from './components/ui';
@@ -294,13 +295,7 @@ export function App() {
             />
             <Route
               path="/seller/*"
-              element={
-                <MilestonePlaceholder
-                  title="Seller Studio & 3D Video Pipeline"
-                  milestone="Phase 6 Scheduled"
-                  description="Seller dashboard for product management, 360-degree video upload, frame extraction status monitor, and 3D model approval workflow will be composed in Phase 6."
-                />
-              }
+              element={<SellerRoutes onToast={showToast} />}
             />
             <Route
               path="/cart"

@@ -72,7 +72,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <Link
             to="/seller"
             className={`vizora-navbar__link ${
-              isActive('/seller') ? 'vizora-navbar__link--active' : ''
+              location.pathname.startsWith('/seller') ? 'vizora-navbar__link--active' : ''
             }`}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}
           >
